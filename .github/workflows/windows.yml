@@ -1,0 +1,51 @@
+name: Windows x64 candidate
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+env:
+  PYTHONUTF8: "1"
+permissions:
+  contents: read
+jobs:
+  build-test:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+          cache: pip
+      - name: Install isolated build dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Offline policy and protocol tests
+        run: python -m pytest -q --junitxml=artifacts/unit-tests.xml
+      - name: Harmless source GUI acceptance
+        run: python -m tools.windows_smoke
+      - name: Build previous isolated test version
+        shell: pwsh
+        run: ./packaging/build.ps1 -Version 0.0.9
+      - name: Build candidate installer
+        shell: pwsh
+        run: ./packaging/build.ps1 -Version 0.1.1
+      - name: HTTPS signed upgrade and installed entry point
+        run: python -m tools.windows_install_smoke
+      - name: Upload candidate and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VisualClick-OpenSource-0.1.1-windows-x64-candidate
+          path: |
+            artifacts/VisualClick-OpenSource-0.1.1-windows-x64-setup.exe
+            artifacts/VisualClick-OpenSource-0.1.1-windows-x64-setup.exe.sha256
+            artifacts/*.json
+            artifacts/*.xml
+            artifacts/harmless-demo-diagnostic.png
+            README.md
+            README.en.md
+            LICENSE
+            THIRD_PARTY_NOTICES.md
+            docs/
+          retention-days: 30
